@@ -195,14 +195,18 @@
             <div class="loading-container">
               <div class="spinner" aria-hidden="true"></div>
               <h3>Forensic screening in progress</h3>
-              <p class="loading-subtext" id="loading-mode-text">Sending the request to the backend.</p>
+              <p class="loading-subtext" id="loading-mode-text">Preparing the screening job.</p>
+              <p class="loading-job-id" id="loading-job-id" hidden></p>
               <p class="loading-subtext" id="loading-timer">Elapsed: 0s</p>
               <div class="progress-block">
-                <div class="progress-label">Checks requested for this run</div>
+                <div class="progress-label">Server-reported screening stages</div>
                 <ul class="progress-steps" id="loading-checks"></ul>
               </div>
-              <p class="loading-note" id="loading-note">The server performs the analysis. This list shows what was requested, not a live server-side completion status.</p>
-              <button id="cancel-btn" type="button" class="ghost-btn cancel-btn">Cancel request</button>
+              <p class="loading-note" id="loading-note">The screening runs as a background job. This panel shows the server-reported stage, not a promise that the check passed.</p>
+              <div class="loading-actions">
+                <button id="retry-poll-btn" type="button" class="ghost-btn" hidden>Retry connection now</button>
+                <button id="cancel-btn" type="button" class="ghost-btn cancel-btn">Cancel screening</button>
+              </div>
             </div>
           </section>
         </div>

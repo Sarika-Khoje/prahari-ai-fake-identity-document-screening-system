@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("DATA_DIR", str(ROOT)))
 UPLOADS = DATA_DIR / "uploads"
 RESULTS = DATA_DIR / "results"
+JOBS = DATA_DIR / "jobs"
 FRONTEND = ROOT / "frontend"
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024
 
@@ -206,7 +207,7 @@ if _audit_db_env and _audit_db_env.strip():
     )
 else:
     AUDIT_DB_PATH = RESULTS / "audit.sqlite"
-for directory in (UPLOADS, RESULTS, AUDIT_DB_PATH.parent):
+for directory in (UPLOADS, RESULTS, JOBS, AUDIT_DB_PATH.parent):
     directory.mkdir(parents=True, exist_ok=True)
 
 ANALYSIS_MAX_WORKERS = int(os.getenv("ANALYSIS_MAX_WORKERS", "2"))
