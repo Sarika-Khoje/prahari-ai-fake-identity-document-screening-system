@@ -3,8 +3,14 @@ from datetime import datetime
 import re
 
 
+def _normalise_date_text(value: str) -> str:
+    clean = value.strip().replace(".", "-").replace("/", "-")
+    clean = re.sub(r"\s+", "-", clean)
+    return re.sub(r"-+", "-", clean)
+
+
 def _parse_date(date_str: str) -> bool:
-    clean = date_str.strip().replace(".", "-").replace("/", "-")
+    clean = _normalise_date_text(date_str)
     formats = ["%Y-%m-%d", "%d-%m-%Y", "%m-%d-%Y", "%Y-%m", "%d-%b-%Y", "%d-%B-%Y"]
     for fmt in formats:
         try:
@@ -12,12 +18,12 @@ def _parse_date(date_str: str) -> bool:
             return parsed <= datetime.now()
         except ValueError:
             continue
-    return True  # If non-standard string format, don't fail outright
+    return False  # An unreadable date must be reviewed, not silently accepted.
 
 
 def _mrz_date(value: str) -> str | None:
     """Convert a visual date to MRZ YYMMDD form when it parses."""
-    clean = value.strip().replace(".", "-").replace("/", "-")
+    clean = _normalise_date_text(value)
     for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%m-%d-%Y", "%d-%b-%Y", "%d-%B-%Y"):
         try:
             return datetime.strptime(clean, fmt).strftime("%y%m%d")

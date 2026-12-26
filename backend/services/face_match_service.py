@@ -167,7 +167,7 @@ def detect_faces(image: np.ndarray) -> list[dict[str, Any]]:
     return results
 
 
-def _extract_face(image: np.ndarray, label: str) -> dict[str, Any]:
+def _extract_face(image: np.ndarray, label: str, allow_dominant: bool = False) -> dict[str, Any]:
     faces = detect_faces(image)
     if len(faces) == 0:
         return {
@@ -178,16 +178,27 @@ def _extract_face(image: np.ndarray, label: str) -> dict[str, Any]:
             "reason": "no face detected",
             "label": label,
         }
+    selected_index = 0
+    secondary_ignored = 0
     if len(faces) > 1:
-        return {
-            "valid": False,
-            "face_count": len(faces),
-            "det_score": 0.0,
-            "embedding": None,
-            "reason": f"multiple faces detected ({len(faces)})",
-            "label": label,
-        }
-    face = faces[0]
+        # Many identity documents show a large primary portrait and a much
+        # smaller "ghost" portrait. Use the largest face for 1:1 comparison
+        # only when it clearly dominates the other detected faces.
+        largest_area = faces[0]["width"] * faces[0]["height"]
+        second_area = faces[1]["width"] * faces[1]["height"]
+        if allow_dominant and largest_area >= 4 * max(1.0, second_area):
+            selected_index = 0
+            secondary_ignored = len(faces) - 1
+        else:
+            return {
+                "valid": False,
+                "face_count": len(faces),
+                "det_score": 0.0,
+                "embedding": None,
+                "reason": f"multiple faces detected ({len(faces)})",
+                "label": label,
+            }
+    face = faces[selected_index]
     recognizer = _get_recognizer()
     try:
         aligned = recognizer.alignCrop(image, face["raw"])
@@ -201,10 +212,15 @@ def _extract_face(image: np.ndarray, label: str) -> dict[str, Any]:
         raise FaceModelUnavailable("Invalid face feature vector.")
     return {
         "valid": True,
-        "face_count": 1,
+        "face_count": len(faces),
+        "secondary_faces_ignored": secondary_ignored,
         "det_score": face["score"],
         "embedding": embedding / norm,
-        "reason": "single valid face detected",
+        "reason": (
+            f"primary portrait selected; {secondary_ignored} smaller face(s) ignored"
+            if secondary_ignored
+            else "single valid face detected"
+        ),
         "bbox": face["bbox"],
         "face_width": face["width"],
         "face_height": face["height"],
@@ -305,7 +321,7 @@ def verify_identity_opencv(document_image: np.ndarray, selfie_image: np.ndarray)
         return _unavailable_result("This OpenCV build has no face recognition support.")
     threshold = float(config.FACE_MATCH_COSINE_THRESHOLD)
     try:
-        doc_data = _extract_face(document_image, "document")
+        doc_data = _extract_face(document_image, "document", allow_dominant=True)
         selfie_data = _extract_face(selfie_image, "reference")
     except FaceModelUnavailable:
         return _unavailable_result()
@@ -337,7 +353,8 @@ def verify_identity_opencv(document_image: np.ndarray, selfie_image: np.ndarray)
         "classification_threshold": round(threshold, 4),
         "cosine_similarity": round(cosine, 4),
         "document_face_detected": True,
-        "document_face_count": 1,
+        "document_face_count": int(doc_data.get("face_count") or 1),
+        "document_secondary_faces_ignored": int(doc_data.get("secondary_faces_ignored") or 0),
         "document_detection_score": round(doc_data["det_score"], 4),
         "selfie_face_detected": True,
         "selfie_face_count": 1,
@@ -356,6 +373,12 @@ def verify_identity_opencv(document_image: np.ndarray, selfie_image: np.ndarray)
         "note": (
             f"Similarity comparison: {prediction} (cosine similarity {cosine:.3f}, "
             f"threshold {threshold:.3f}). Similarity is not proof of identity."
+            + (
+                f" The document shows {doc_data['face_count']} faces; the largest "
+                "primary portrait was used and smaller secondary portrait(s) were ignored."
+                if doc_data.get("secondary_faces_ignored")
+                else ""
+            )
         ),
     }
 

@@ -103,13 +103,12 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const scenarioDefinitions = [
-    { id: 'genuine', label: 'Genuine specimen', description: 'Synthetic specimen with readable document fields. Use Quick or Full scan.', path: '/demo/demo_real_01.png' },
-    { id: 'alternate', label: 'Second specimen', description: 'Different synthetic portrait and field values.', path: '/demo/demo_real_02.png' },
-    { id: 'text-tampered', label: 'Text altered specimen', description: 'Identifier field altered on a patch with a different paper tone. Use Integrity or Full scan.', path: '/demo/demo_text_tampered_01.png' },
-    { id: 'photo-tampered', label: 'Photo altered specimen', description: 'Portrait area visibly changed. Compare the portrait and evidence manually.', path: '/demo/demo_photo_tampered_01.png' },
-    { id: 'synthetic-face', label: 'Synthetic face specimen', description: 'Marked specimen with synthetic facial features.', path: '/demo/demo_deepfake_01.png' },
-    { id: 'portrait-match', label: 'Face match specimen', description: 'Synthetic portrait document plus the matching synthetic reference face. Use Identity Verification mode.', path: '/demo/demo_portrait_01.png', selfiePath: '/demo/selfie_meera_01.jpg' },
-    { id: 'portrait-mismatch', label: 'Different person specimen', description: 'Same synthetic portrait document plus a different synthetic reference face. Use Identity Verification mode.', path: '/demo/demo_portrait_01.png', selfiePath: '/demo/selfie_other_01.jpg' },
+    { id: 'genuine', label: 'Realistic ID specimen', description: 'FantasyID synthetic identity card with fictional fields and a realistic portrait. Use Quick or Full scan.', path: '/demo/fantasyid_genuine_01.jpg' },
+    { id: 'alternate', label: 'Second realistic ID specimen', description: 'Different FantasyID synthetic card with fictional data and a realistic portrait.', path: '/demo/fantasyid_genuine_02.jpg' },
+    { id: 'portrait-match', label: 'Face match (realistic ID)', description: 'FantasyID card plus a reference portrait of the same synthetic card holder. Use Identity Verification mode.', path: '/demo/fantasyid_genuine_01.jpg', selfiePath: '/demo/fantasyid_reference_match_01.jpg' },
+    { id: 'portrait-mismatch', label: 'Different person (realistic ID)', description: 'FantasyID card plus a reference portrait of a different synthetic person. Use Identity Verification mode.', path: '/demo/fantasyid_genuine_01.jpg', selfiePath: '/demo/fantasyid_reference_other_01.jpg' },
+    { id: 'photo-tampered', label: 'Face-swapped specimen', description: 'FantasyID manipulated card with a swapped portrait. Use Full scan and compare with a reference face.', path: '/demo/fantasyid_face_swapped_01.jpg' },
+    { id: 'text-tampered', label: 'Text-altered specimen', description: 'FantasyID manipulated card with changed text fields and inconsistent dates. Use Integrity or Full scan.', path: '/demo/fantasyid_text_altered_01.jpg' },
   ];
 
   const state = {

@@ -197,6 +197,12 @@ Set `API_KEY` in the environment to require a caller credential on protected `/a
 
 The dashboard sends the header when `window.PRAHARI_API_KEY` is set to a non-empty string before `frontend/js/app.js` loads. This is only a lightweight deployment gate: a key embedded in browser JavaScript is visible to every browser user. It is not user authentication or authorization. Production deployments need a server-side auth layer and must never commit a real key.
 
+## Realistic demo specimens
+
+The workbench demo cards are realistic synthetic FantasyID card images (`datasets/demo/fantasyid_*.jpg`, copied to `frontend/demo/`). They replace the older cartoon-style samples in the scenario list. FantasyID is a public CC BY 4.0 / CC0 research dataset with fictional personal data and realistic layouts and portraits; see `datasets/demo/ATTRIBUTION.md` for the exact rows, source links and changes. The legacy `demo_*.png` files stay as fixtures for existing tests.
+
+The OCR field parser accepts common realistic label and date forms (for example `Date of Birth` followed by `15 Jan 1983`, or bilingual labels where the Latin value is on a later line). Identity comparison can select the largest dominant portrait when a document also shows a small ghost portrait; reference/selfie images must still contain exactly one face. These are real pipeline changes, not demo-only shortcuts. Tampering detection is still the ELA/tone heuristic and does not detect realistic printed face swaps or inpainting; the deepfake model remains unavailable on the free backend. A manipulated card is therefore flagged only when a mismatching reference face or a field/date inconsistency is found.
+
 ## Limitations and next steps
 
 MRZ check digits only prove the OCR text is internally consistent. OCR errors, especially confused characters such as 0/O and 1/I, cause false check failures, so a failed MRZ check is a screening warning for manual review, never an authenticity verdict. Documents without a readable MRZ report `detected: false` and keep the existing behaviour.

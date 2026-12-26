@@ -121,27 +121,52 @@ def _clean_value(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip(" :;|")
 
 
+# Day-month-year and year-month-day dates, including OCR forms such as
+# "15 Jan 1983", "28-May 2023" and "18 02 12037". The impossible date is
+# returned intact so the validation step can flag it instead of guessing.
+_DATE_PATTERN = (
+    r"(?:\d{1,2}[\s./-](?:[A-Za-z]{3,9}|\d{1,2})[\s./-]\d{2,5}"
+    r"|\d{1,4}[\s./-]\d{1,2}[\s./-]\d{1,4})"
+)
+
+
 def _first_row_value(
     rows: list[dict[str, Any]],
     label_pattern: str,
     value_pattern: str,
+    all_labels_pattern: str = "",
 ) -> tuple[str, float] | None:
     """Find a label and return its value with the confidence of its row."""
-    label_re = re.compile(rf"(?:^|\s){label_pattern}\s*[:#\-]?\s*(.*)$", re.I)
+    label_re = re.compile(rf"(?<![A-Za-z]){label_pattern}\s*[:#\-]?\s*(.*)$", re.I)
     value_re = re.compile(value_pattern, re.I)
+    all_labels_re = (
+        re.compile(rf"(?<![A-Za-z])(?:{all_labels_pattern})", re.I)
+        if all_labels_pattern
+        else None
+    )
     for index, row in enumerate(rows):
         match = label_re.search(row["text"])
         if not match:
             continue
         candidate = _clean_value(match.group(1))
+        # "NOM / Surname" can yield the other label word as the candidate.
+        # Reject a candidate that is only a known field label and look on.
+        if candidate and all_labels_re and all_labels_re.search(candidate):
+            candidate = ""
         if candidate and value_re.search(candidate):
             # Keep the leading value if trailing labels are joined on the row.
             value_match = value_re.search(candidate)
             return _clean_value(value_match.group(0)), row["confidence"]
         # Label box alone on its row: the value is either to its right on the
-        # same visual line (already joined) or on the next line.
-        if index + 1 < len(rows):
-            next_row = rows[index + 1]
+        # same visual line (already joined) or on a following line. Real cards
+        # often place a local-language line between the label and the Latin
+        # value, so look a little further, but stop before another field label.
+        for offset in range(1, 3):
+            if index + offset >= len(rows):
+                break
+            next_row = rows[index + offset]
+            if all_labels_re and all_labels_re.search(next_row["text"]):
+                break
             value_match = value_re.search(next_row["text"])
             if value_match and not label_re.search(next_row["text"]):
                 return _clean_value(value_match.group(0)), next_row["confidence"]
@@ -151,30 +176,31 @@ def _first_row_value(
 def _extract_fields(rows: list[dict[str, Any]]) -> dict[str, Any]:
     patterns: dict[str, tuple[str, str]] = {
         "name": (
-            r"(?:FULL\s+NAME|GIVEN\s+NAMES?|NAME)",
+            r"(?:FULL\s*NAME|GIVEN\s*NAMES?|SURNAME|FAMILY\s*NAME|NOM|NAME)",
             r"[A-Za-z][A-Za-z.\-' ]{1,38}[A-Za-z.]",
         ),
         "dob": (
-            r"(?:DATE\s+OF\s+BIRTH|DOB|BIRTH\s+DATE)",
-            r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}",
+            r"(?:DATE\s*OF\s*BIRTH|BIRTH\s*DATE|DATE\s*DE\s*NAISS\.?|DOB)",
+            _DATE_PATTERN,
         ),
         "gender": (
-            r"(?:GENDER|SEX)",
-            r"(?:MALE|FEMALE|OTHER|NON[- ]?BINARY|M|F)",
+            r"(?:GENDER|SEXE?|SEX)",
+            r"(?:\b(?:MALE|FEMALE|OTHER|NON[- ]?BINARY)\b|(?-i:\b[MF]\b))",
         ),
         "id_number": (
-            r"(?:DOCUMENT\s+(?:ID|NUMBER)|DOC\s+ID|ID\s+NUMBER|ID\s+NO\.?|ID\s*#|IDENTIFICATION\s+NUMBER)",
-            r"(?=[A-Z0-9X\-]*\d)[A-Z0-9][A-Z0-9X\-]{3,22}",
+            r"(?:DOCUMENT\s*(?:ID|NUMBER|NO\.?)|DOC\s*ID|ID\s*CARD\s*(?:NUMBER|NO\.?)|ID\s*NUMBER|ID\s*NO\.?|ID\s*#|IDENTIFICATION\s*NUMBER|N[°O]\s*DU\s*DOCUMENT)",
+            r"(?-i:(?=[A-Z0-9X\-]*\d)[A-Z0-9][A-Z0-9X\-]{3,22})",
         ),
         "nationality": (
-            r"(?:NATIONALITY|NAT\.?)",
+            r"(?:NATIONALITY|NATIONALITE|NAT\.?)",
             r"[A-Za-z][A-Za-z ]{2,24}",
         ),
         "expiry_date": (
-            r"(?:DATE\s+OF\s+EXPIRY|EXPIRY\s+DATE|EXPIRY|EXP\.?\s*DATE)",
-            r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}",
+            r"(?:DATE\s*OF\s*EXPIRY|EXPIRY\s*DATE|DATE\s*D['’]?\s*EXPIR\w*\.?|EXPIRY|EXP\.?\s*DATE)",
+            _DATE_PATTERN,
         ),
     }
+    all_labels_pattern = "|".join(label for label, _value in patterns.values())
     stopwords = {
         "specimen",
         "identity",
@@ -191,7 +217,7 @@ def _extract_fields(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
     fields: dict[str, Any] = {}
     for key, (label_pattern, value_pattern) in patterns.items():
-        found = _first_row_value(rows, label_pattern, value_pattern)
+        found = _first_row_value(rows, label_pattern, value_pattern, all_labels_pattern)
         if not found:
             continue
         value, confidence = found
